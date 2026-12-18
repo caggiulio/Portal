@@ -65,7 +65,7 @@ public class Portal: NSObject, PortalProtocol {
     }
     logger.logRequest(adaptedRequest)
     let (data, statusCode, headers) = try await transport.execute(adaptedRequest)
-    logger.logResponse(statusCode: statusCode, data: data, error: nil)
+    logger.logResponse(for: adaptedRequest, statusCode: statusCode, data: data)
     
     return try await handleEmptyResponse(data: data, statusCode: statusCode, headers: headers, originalRequest: adaptedRequest)
   }
@@ -84,9 +84,10 @@ public class Portal: NSObject, PortalProtocol {
     if let scheme = adaptedRequest.scheme {
       adaptedRequest.path = Path(url: applyScheme(scheme, to: adaptedRequest.path.url), query: adaptedRequest.path.query)
     }
+    logger.logRequest(adaptedRequest)
     let multipartRequest = buildMultipartRequest(from: adaptedRequest, medias: medias, boundary: boundary)
     let (data, statusCode, headers) = try await transport.execute(multipartRequest)
-    logger.logResponse(statusCode: statusCode, data: data, error: nil)
+    logger.logResponse(for: adaptedRequest, statusCode: statusCode, data: data)
     
     return try await handleEmptyResponse(data: data, statusCode: statusCode, headers: headers, originalRequest: multipartRequest)
   }
@@ -101,7 +102,7 @@ public class Portal: NSObject, PortalProtocol {
     }
     logger.logRequest(adaptedRequest)
     let (data, statusCode, headers) = try await transport.execute(adaptedRequest)
-    logger.logResponse(statusCode: statusCode, data: data, error: nil)
+    logger.logResponse(for: adaptedRequest, statusCode: statusCode, data: data)
     
     return try await handleResponse(data: data, statusCode: statusCode, headers: headers, originalRequest: adaptedRequest)
   }
@@ -114,9 +115,10 @@ public class Portal: NSObject, PortalProtocol {
     if let scheme = adaptedRequest.scheme {
       adaptedRequest.path = Path(url: applyScheme(scheme, to: adaptedRequest.path.url), query: adaptedRequest.path.query)
     }
+    logger.logRequest(adaptedRequest)
     let multipartRequest = buildMultipartRequest(from: adaptedRequest, medias: medias, boundary: boundary)
     let (data, statusCode, headers) = try await transport.execute(multipartRequest)
-    logger.logResponse(statusCode: statusCode, data: data, error: nil)
+    logger.logResponse(for: adaptedRequest, statusCode: statusCode, data: data)
     
     return try await handleResponse(data: data, statusCode: statusCode, headers: headers, originalRequest: multipartRequest)
   }
@@ -203,7 +205,6 @@ private extension Portal {
 
     default:
       let error = PortalError.underlying(statusCode: statusCode, data: data)
-      logger.logResponse(statusCode: statusCode, data: data, error: error)
       
       return try await shouldRetry(request: originalRequest, error: error)
     }
@@ -216,7 +217,6 @@ private extension Portal {
    
     default:
       let error = PortalError.underlying(statusCode: statusCode, data: data)
-      logger.logResponse(statusCode: statusCode, data: data, error: error)
       
       return try await shouldRetryEmpty(request: originalRequest, error: error)
     }
