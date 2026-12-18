@@ -1,15 +1,22 @@
 import Foundation
 #if canImport(os)
 import os
+#elseif canImport(Android)
+import Android
 #endif
 
 /// Prints network activity. Each request and response is emitted as a single log entry,
 /// so concurrent calls never interleave and the console shows the whole block.
+/// On Android, messages over the logcat size limit are split across consecutive entries.
 class PortalTraceLogger {
   var logLevel = PortalTraceLoggerLevel.debug
 
   #if canImport(os)
   private let logger = Logger(subsystem: "Portal", category: "network")
+  #elseif canImport(Android)
+  private let logcatTag = "Portal"
+  /// Logcat truncates entries slightly above 4000 bytes.
+  private let logcatMaxBytes = 4000
   #endif
 
   private let redactedHeaderKeys: Set<String> = [HeaderKey.authorization.rawValue.lowercased()]
@@ -57,10 +64,35 @@ private extension PortalTraceLogger {
     let message = lines.joined(separator: "\n")
     #if canImport(os)
     logger.debug("\(message, privacy: .public)")
+    #elseif canImport(Android)
+    logcatChunks(of: message).forEach {
+      _ = __android_log_write(Int32(ANDROID_LOG_DEBUG.rawValue), logcatTag, $0)
+    }
     #else
     print(message)
     #endif
   }
+
+  #if canImport(Android)
+  /// Splits on character boundaries, so multi-byte characters are never cut.
+  func logcatChunks(of message: String) -> [String] {
+    var chunks: [String] = []
+    var chunk = ""
+    var chunkBytes = 0
+    for character in message {
+      let characterBytes = character.utf8.count
+      if chunkBytes + characterBytes > logcatMaxBytes, !chunk.isEmpty {
+        chunks.append(chunk)
+        chunk = ""
+        chunkBytes = 0
+      }
+      chunk.append(character)
+      chunkBytes += characterBytes
+    }
+    chunks.append(chunk)
+    return chunks
+  }
+  #endif
 
   /// Same composition used by the transports: `path.url` plus encoded `path.query`.
   func fullURL(of request: PortalRequest) -> String {

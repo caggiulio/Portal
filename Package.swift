@@ -19,7 +19,10 @@ let package = Package(
     .target(
       name: "Portal",
       dependencies: [],
-      path: "Portal/"
+      path: "Portal/",
+      linkerSettings: [
+        .linkedLibrary("log", .when(platforms: [.android])),
+      ]
     ),
     .target(
       name: "PortalNIO",
